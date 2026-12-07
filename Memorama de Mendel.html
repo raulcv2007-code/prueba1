@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memorama de Mendel</title>
+<meta name="claude:search" content="Memorama de genética por equipos sobre herencia y las leyes de Mendel. Los jugadores voltean tarjetas para unir cada concepto con su pista, como alelo dominante, fenotipo o cuadro de Punnett. Tablero verde con tarjetas tipo chícharo, marcador por equipos y turnos. Juego de memoria educativo para clase de biología.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE: juego de salón, alegre y claro para proyectar frente al grupo.
+   IDEA: una mesa de huerto donde cada tarjeta es una vaina que se abre.
+   PICTURE: el tablero de tarjetas es el dibujo; reverso con vaina y número grande para cantarlo.
+   COLOUR and TYPE: verde de hoja dominante, crema de apoyo, amarillo chícharo de acento; Fredoka + Nunito Sans.
+   LAYOUT: título y controles arriba, marcador, tablero a todo lo ancho, aviso de jugada abajo. */
+:root{color-scheme:light dark;--bg:light-dark(#2F6B47,#13241D);--panel:light-dark(#F6F4EC,#1E3A2E);--ink:light-dark(#1B2E2A,#EEF3EC);--soft:light-dark(#41524D,#B9CDBF);--on:#F6F4EC;--yel:#E8B634;--leaf:#6FAE5A;--deep:#1B2E2A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 'Nunito Sans',Arial,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.f{font-family:'Fredoka','Trebuchet MS',sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(32px,4.4vw,52px);line-height:1.05;font-weight:600;color:var(--on);text-wrap:balance}
+.top p{margin:6px 0 0;color:#D5E3DA;max-width:60ch}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.ctl label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700;color:#D5E3DA}
+.ctl select{font:16px 'Nunito Sans',Arial,sans-serif;min-height:44px;padding:8px 12px;border-radius:12px;border:0;background:var(--on);color:var(--deep)}
+.btn{min-height:44px;padding:10px 20px;border-radius:12px;border:0;background:var(--yel);color:var(--deep);font-weight:700}
+.btn.ghost{background:transparent;color:var(--on);border:2px solid #9CC7A8}
+</style>
+<header class="top">
+<div>
+<h1>Memorama de Mendel</h1>
+<p>Por turnos, cada equipo voltea dos tarjetas: un concepto y la pista que le corresponde. Si hacen pareja, se la quedan y vuelven a tirar.</p>
+</div>
+<div class="ctl">
+<label for="nTeams">Equipos
+<select id="nTeams"><option value="2">2 equipos</option><option value="3">3 equipos</option><option value="4" selected>4 equipos</option></select></label>
+<label for="nPairs">Parejas
+<select id="nPairs"><option value="8" selected>8 (rápido)</option><option value="12">12 (completo)</option></select></label>
+<button class="btn" id="newGame">Nuevo juego</button>
+</div>
+</header>
+
+<style>
+.score{max-width:1240px;margin:0 auto;padding:12px max(4vw,16px);display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.team{border-radius:16px;padding:12px 16px;background:rgba(246,244,236,.1);border:3px solid transparent;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .3s,border-color .3s}
+.team.on{background:var(--panel);border-color:var(--yel)}
+.team .nm{font-family:'Fredoka',sans-serif;font-size:20px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--on)}
+.team.on .nm,.team.on .pts{color:var(--ink)}
+.team .dot{width:18px;height:18px;border-radius:50%;flex:none}
+.team .pts{font-family:'Fredoka',sans-serif;font-size:32px;font-weight:700;color:var(--on)}
+.team .turn{font-size:13px;font-weight:700;color:var(--soft);display:none}
+.team.on .turn{display:block}
+</style>
+<section class="score" id="score" aria-live="polite"></section>
+
+<style>
+.boardwrap{max-width:1240px;margin:0 auto;padding:8px max(4vw,16px)}
+.board{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:clamp(8px,1.2vw,16px)}
+.card{aspect-ratio:4/3;border:0;padding:0;background:none;perspective:900px;border-radius:16px}
+.in{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.card.up .in,.card.done .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.back{background:#3E8E5E;border:3px solid #9CC7A8}
+.back svg{width:56%;height:auto;opacity:.9}
+.back .num{position:absolute;top:6px;left:12px;font-family:'Fredoka',sans-serif;font-size:clamp(18px,2.2vw,28px);font-weight:700;color:var(--on)}
+.front{transform:rotateY(180deg);background:var(--on);color:var(--deep)}
+.front.term{background:var(--deep);color:var(--on)}
+.front .tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#2F7A4D;margin-bottom:4px}
+.front.term .tag{color:var(--yel)}
+.front .tx{font-size:clamp(13px,1.6vw,20px);line-height:1.2;font-weight:700}
+.front.term .tx{font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(15px,2vw,26px)}
+.card.done .front{outline:4px solid var(--yel);outline-offset:-4px}
+.card.done .front .who{display:block}
+.who{display:none;margin-top:6px;width:16px;height:16px;border-radius:50%}
+.card.miss .front{animation:shake .4s}
+@keyframes shake{25%{transform:rotateY(180deg) translateX(-6px)}75%{transform:rotateY(180deg) translateX(6px)}}
+@media(max-width:600px){.board{--cols:4!important}.back .num{font-size:16px}.front .tag{display:none}}
+</style>
+<main class="boardwrap"><div class="board" id="board" aria-label="Tablero del memorama"></div></main>
+
+<style>
+.msg{max-width:1240px;margin:8px auto 0;padding:0 max(4vw,16px) 32px}
+.msgbox{background:var(--panel);color:var(--ink);border-radius:16px;padding:16px 20px;min-height:64px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.msgbox p{margin:0;font-size:17px}
+.msgbox b{font-family:'Fredoka',sans-serif;font-weight:600}
+.end{position:fixed;inset:0;background:rgba(19,36,29,.85);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.end.show{display:flex}
+.endcard{background:var(--panel);color:var(--ink);border-radius:24px;padding:32px;max-width:520px;width:100%;text-align:center}
+.endcard h2{margin:0 0 8px;font-size:40px;line-height:1.05}
+.endcard ol{text-align:left;margin:16px auto;max-width:300px;font-size:18px}
+</style>
+<section class="msg"><div class="msgbox"><p id="msg">Elijan equipos y presionen <b>Nuevo juego</b>.</p><button class="btn ghost" id="pass" style="color:var(--ink);border-color:#9CC7A8">Pasar turno</button></div></section>
+
+<div class="end" id="end" role="dialog" aria-modal="true" aria-labelledby="endT"><div class="endcard">
+<h2 id="endT">¡Fin del juego!</h2><p id="endSub"></p><ol id="endList"></ol>
+<button class="btn" id="again">Jugar otra vez</button></div></div>
+
+<script>
+{
+const PAIRS=[
+ ['Alelo dominante','Se nota con una sola copia. Se escribe con mayúscula: A','Con una sola A el rasgo ya se ve.'],
+ ['Alelo recesivo','Solo se nota con dos copias: aa','El verde de los chícharos es recesivo: solo aparece en aa.'],
+ ['Genotipo','Las letras que traes por dentro: AA, Aa o aa','Genotipo = letras; fenotipo = lo que se ve.'],
+ ['Fenotipo','Lo que se ve por fuera: amarillo o verde','Un Aa y un AA tienen el mismo fenotipo: amarillo.'],
+ ['Homocigoto','Dos alelos iguales: AA o aa','Homo = igual. También se le dice raza pura.'],
+ ['Heterocigoto','Dos alelos distintos: Aa','Hetero = diferente. También se le dice híbrido.'],
+ ['1.ª ley: uniformidad','AA × aa → 100% de los hijos son Aa','Toda la primera generación sale igual.'],
+ ['2.ª ley: segregación','Aa × Aa → 3 amarillos : 1 verde','Los alelos se separan al formar gametos.'],
+ ['3.ª ley: transmisión independiente','AaRr × AaRr → 9 : 3 : 3 : 1','Color y textura se heredan por separado.'],
+ ['Gregor Mendel','Monje que cruzó y contó miles de chícharos','Publicó sus resultados en 1866.'],
+ ['Cuadro de Punnett','Tabla para predecir las crías de un cruce','Cada casilla vale 25% en un cruce Aa × Aa.'],
+ ['Codominancia','Tipo de sangre AB: los dos alelos se ven','Ninguno tapa al otro: se expresan juntos.']
+];
+const TEAMS=[['Amarillos','#E8B634'],['Verdes','#6FAE5A'],['Lisos','#8FB8E0'],['Rugosos','#E58BA8']];
+const POD='<svg viewBox="0 0 120 60" aria-hidden="true"><ellipse cx="60" cy="30" rx="56" ry="24" fill="#2A5E40"/><circle cx="28" cy="30" r="11" fill="#E8B634"/><circle cx="52" cy="30" r="12" fill="#A9D395"/><circle cx="77" cy="30" r="12" fill="#E8B634"/><circle cx="99" cy="30" r="10" fill="#A9D395"/></svg>';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cards=[],teams=[],turn=0,open=[],lock=false,found=0,total=0;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function newGame(){
+  const nT=+$('nTeams').value,nP=+$('nPairs').value;
+  teams=TEAMS.slice(0,nT).map(([n,c])=>({n,c,p:0}));
+  turn=0;open=[];lock=false;found=0;total=nP;
+  const chosen=shuffle(PAIRS.map((p,i)=>i)).slice(0,nP);
+  cards=shuffle(chosen.flatMap(i=>[{id:i,kind:'term',t:PAIRS[i][0]},{id:i,kind:'clue',t:PAIRS[i][1]}]));
+  cards.forEach(c=>{c.up=false;c.done=false;c.by=null});
+  $('board').style.setProperty('--cols',nP===8?4:6);
+  $('end').classList.remove('show');
+  render();say(`Empieza el equipo <b>${esc(teams[0].n)}</b>. Digan el número de dos tarjetas.`);
+}
+
+function render(){
+  $('board').innerHTML=cards.map((c,i)=>`<button class="card${c.up?' up':''}${c.done?' done':''}" data-i="${i}" aria-label="${c.up||c.done?esc((c.kind==='term'?'Concepto: ':'Pista: ')+c.t):'Tarjeta '+(i+1)}"${c.done?' disabled':''}><div class="in"><div class="face back"><span class="num">${i+1}</span>${POD}</div><div class="face front ${c.kind}"><span class="tag">${c.kind==='term'?'Concepto':'Pista'}</span><span class="tx">${esc(c.t)}</span>${c.by!==null?`<span class="who" style="background:${teams[c.by].c}"></span>`:''}</div></div></button>`).join('');
+  renderScore();
+}
+function renderScore(){
+  $('score').innerHTML=teams.map((t,i)=>`<div class="team${i===turn?' on':''}"><div><div class="nm"><span class="dot" style="background:${t.c}"></span>${esc(t.n)}</div><span class="turn">Su turno</span></div><span class="pts">${t.p}</span></div>`).join('');
+}
+function say(h){$('msg').innerHTML=h}
+
+function flip(i){
+  const c=cards[i];
+  if(lock||c.up||c.done||!teams.length)return;
+  c.up=true;open.push(i);
+  const el=$('board').querySelector(`[data-i="${i}"]`);
+  el.classList.add('up');el.setAttribute('aria-label',(c.kind==='term'?'Concepto: ':'Pista: ')+c.t);
+  if(open.length<2){say(`<b>${esc(teams[turn].n)}</b>: ahora elijan la segunda tarjeta.`);return}
+  const [a,b]=open.map(k=>cards[k]);
+  if(a.id===b.id&&a.kind!==b.kind){
+    a.done=b.done=true;a.by=b.by=turn;teams[turn].p++;found++;open=[];
+    say(`¡Pareja para <b>${esc(teams[turn].n)}</b>! ${esc(PAIRS[a.id][2])} Vuelven a tirar.`);
+    render();
+    if(found===total)setTimeout(finish,900);
+  }else{
+    lock=true;
+    open.forEach(k=>$('board').querySelector(`[data-i="${k}"]`).classList.add('miss'));
+    say(`No es pareja. Memorícenlas… turno de <b>${esc(teams[(turn+1)%teams.length].n)}</b>.`);
+    setTimeout(()=>{open.forEach(k=>cards[k].up=false);open=[];turn=(turn+1)%teams.length;lock=false;render()},1600);
+  }
+}
+function pass(){
+  if(!teams.length||lock)return;
+  open.forEach(k=>cards[k].up=false);open=[];
+  turn=(turn+1)%teams.length;render();say(`Turno de <b>${esc(teams[turn].n)}</b>.`);
+}
+function finish(){
+  const r=[...teams].sort((x,y)=>y.p-x.p);const top=r[0].p;
+  const win=r.filter(t=>t.p===top).map(t=>t.n);
+  $('endSub').textContent=win.length>1?`Empate entre ${win.join(' y ')} con ${top} parejas.`:`Gana el equipo ${win[0]} con ${top} parejas.`;
+  $('endList').innerHTML=r.map(t=>`<li>${esc(t.n)}: ${t.p}</li>`).join('');
+  $('end').classList.add('show');$('again').focus();
+}
+$('board').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)flip(+b.dataset.i)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('end').classList.remove('show')});
+$('newGame').addEventListener('click',newGame);
+$('again').addEventListener('click',newGame);
+$('pass').addEventListener('click',pass);
+newGame();
+}
+</script>
+</body>
+</html>
